@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة دمج الـ PDF - عمر رعد عواد</title>
+    <!-- تحميل مكتبة دمج ملفات PDF -->
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .container { background: white; padding: 2.5rem; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 550px; text-align: center; border-top: 5px solid #2c3e50; }
+        
+        /* القسم الخاص بالاسم والمنصب */
+        .header-info { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid #eee; }
+        .user-name { color: #2c3e50; font-size: 1.4rem; font-weight: bold; margin: 0; }
+        .user-title { color: #7f8c8d; font-size: 1rem; margin-top: 5px; }
+        
+        h2 { color: #34495e; margin-bottom: 1.5rem; font-size: 1.2rem; }
+        .file-input-wrapper { margin-bottom: 1rem; }
+        input[type="file"] { display: none; }
+        .custom-file-upload { border: 2px dashed #3498db; color: #3498db; padding: 30px; display: block; border-radius: 10px; cursor: pointer; transition: 0.3s; background: #f9fbfd; }
+        .custom-file-upload:hover { background: #ebf5fb; border-color: #2980b9; }
+        
+        #fileList { text-align: right; margin: 1.5rem 0; font-size: 0.9rem; max-height: 200px; overflow-y: auto; background: #fdfdfd; padding: 10px; border-radius: 5px; border: 1px solid #eee; }
+        
+        button { background-color: #27ae60; color: white; border: none; padding: 14px 25px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; width: 100%; transition: 0.3s; font-weight: bold; }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        button:hover:not(:disabled) { background-color: #219150; box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3); }
+        
+        .status { margin-top: 1.5rem; color: #e67e22; font-weight: bold; }
+        .footer-note { margin-top: 2rem; font-size: 0.8rem; color: #95a5a6; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- عرض الاسم والمنصب -->
+    <div class="header-info">
+        <p class="user-name">عمر رعد عواد</p>
+        <p class="user-title">مسؤول شعبة تقنيات المعلومات</p>
+    </div>
+
+    <h2>منصة دمج ملفات PDF الذكية</h2>
+    
+    <div class="file-input-wrapper">
+        <label for="pdf-files" class="custom-file-upload">
+            اسحب الملفات هنا أو اضغط للاختيار
+        </label>
+        <input type="file" id="pdf-files" accept=".pdf" multiple>
+    </div>
+
+    <div id="fileList">لم يتم اختيار ملفات بعد...</div>
+
+    <button id="merge-btn" disabled>بدء عملية الدمج وحفظ الملف</button>
+    
+    <div id="status" class="status"></div>
+
+    <p class="footer-note">يتم معالجة الملفات محلياً بنسبة 100% لضمان أمن البيانات.</p>
+</div>
+
+<script>
+    const fileInput = document.getElementById('pdf-files');
+    const mergeBtn = document.getElementById('merge-btn');
+    const fileListDiv = document.getElementById('fileList');
+    const statusDiv = document.getElementById('status');
+
+    let selectedFiles = [];
+
+    fileInput.addEventListener('change', (e) => {
+        selectedFiles = Array.from(e.target.files);
+        if (selectedFiles.length > 1) {
+            fileListDiv.innerHTML = "<strong>قائمة الملفات الجاهزة للدمج:</strong><br><ol style='margin-top:10px;'>" + 
+                selectedFiles.map(f => `<li>${f.name}</li>`).join('') + "</ol>";
+            mergeBtn.disabled = false;
+            statusDiv.innerText = "";
+        } else if (selectedFiles.length === 1) {
+            fileListDiv.innerHTML = "يرجى اختيار أكثر من ملف للتمكن من الدمج.";
+            mergeBtn.disabled = true;
+        } else {
+            fileListDiv.innerHTML = "لم يتم اختيار ملفات بعد...";
+            mergeBtn.disabled = true;
+        }
+    });
+
+    mergeBtn.addEventListener('click', async () => {
+        statusDiv.style.color = "#e67e22";
+        statusDiv.innerText = "جاري دمج الملفات.. يرجى الانتظار";
+        mergeBtn.disabled = true;
+
+        try {
+            const mergedPdf = await PDFLib.PDFDocument.create();
+
+            for (const file of selectedFiles) {
+                const fileBytes = await file.arrayBuffer();
+                const pdf = await PDFLib.PDFDocument.load(fileBytes);
+                const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                copiedPages.forEach((page) => mergedPdf.addPage(page));
+            }
+
+            const mergedPdfBytes = await mergedPdf.save();
+            
+            const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'Merged_Document_By_IT.pdf';
+            link.click();
+
+            statusDiv.style.color = "#27ae60";
+            statusDiv.innerText = "✅ اكتملت العملية بنجاح!";
+        } catch (error) {
+            console.error(error);
+            statusDiv.style.color = "#c0392b";
+            statusDiv.innerText = "❌ حدث خطأ! تأكد من سلامة ملفات الـ PDF.";
+        } finally {
+            mergeBtn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
